@@ -1,0 +1,41 @@
+// Stunts in de lucht en een sprongetje op de grond. Hetzelfde rekenwerk is straks bruikbaar voor het skateboard.
+'use strict';
+const STUNT = {
+  /* id: naam, punten, draaiing om [x, y, z] in hele rondjes, duur */
+  S: { salto: ['Salto', 100, [1, 0, 0], .62], back: ['Backflip', 120, [-1, 0, 0], .62], rolL: ['Barrelroll links', 100, [0, 0, -1], .55], rolR: ['Barrelroll rechts', 100, [0, 0, 1], .55], tol: ['Helikopter', 80, [0, 1, 0], .5], kurk: ['Kurkentrekker', 160, [1, 0, 1], .72], kurkL: ['Omgekeerde kurk', 180, [-1, 0, -1], .72], dubbel: ['Dubbele salto', 220, [2, 0, 0], .95], mol: ['Molenwiek', 200, [0, 2, 1], .85] },
+  RIJ: ['salto', 'tol', 'back', 'rolR', 'kurk', 'rolL', 'mol', 'kurkL', 'dubbel'],
+  /** Los van de grond, in de auto. */
+  lucht: k => !k.loop && !k.kerker && !k.uf && !(k.dol > 0) && !k.lift && (k.pl ? !k.bol_.op() : k.so === LUCHT || (k.so === WEG || k.so === WATER) && k.y > k.gr + .45),
+  mag: k => race && race.t > 0 && !k.loop && !k.kerker && !k.klaar && k.kan && !k.uf && !(k.dol > 0),
+  hop(k) { if (!this.mag(k) || this.lucht(k) || k.so === DIEP || k.hopW > 0) return false; k.hopW = .8; if (k.pl) k.bol_.vr = 9; else { k.vy = Math.max(k.vy, 0) + 10; k.y += .1; } k.sq = .2; race.fx('boing', k, .35, 1.1); return true; },
+  /** Begin een stunt. */
+  doe(k, s) { const D = this.S[s]; if (!D || !this.mag(k) || !this.lucht(k)) return false; if (k.stu) { if (k.stu.t > k.stu.d * .55) k.stuN = s; return false; } const los = k.so !== LUCHT && !k.pl; k.stu = { s, t: 0, d: D[3] }; if (los) { if (k.vy < 5) k.vy += (k.combo ? 2.4 : 4.2); } race.fx('gooi', k, .5, .8 + Math.random() * .3); if (race.net && !k.ver) NET.stuur({ t: 'stunt', k: k.nid, s }); if (TV && TVR.stunt) TVR.stunt(k, s); return true; },
+  /** Kies een stunt uit waar de stuurknuppel heen wijst; rechtop doe je steeds iets anders. */
+  kies(k, x, y) { const a = Math.abs(x), b = Math.abs(y); if (a < .35 && b < .35) { const L = this.RIJ, n = k.combo ? k.combo.L.length : 0; k.ri_ = ((k.ri_ ?? -1) + 1) % (n > 1 ? 9 : 6); return L[k.ri_]; } if (a > .35 && b > .35) return x > 0 === y > 0 ? 'kurk' : 'kurkL'; return a > b ? x > 0 ? 'rolR' : 'rolL' : y > 0 ? 'salto' : 'back'; },
+  /** De knop, van vinger of toets: op de grond springen, in de lucht een stunt. */
+  druk(d, x, y) { const k = race && race.M[d]; if (!k || pauze || scherm !== 'race') return; if (k.loop) return; const q = IN[d], b = q.kd; if (x === undefined) { x = q.bron === 'toets' ? (b.h ? 1 : 0) - (b.l ? 1 : 0) : q.jx || (Math.abs(q.hoek) > .4 ? Math.sign(q.hoek) : 0); y = q.bron === 'toets' ? 0 : q.jy || 0; } if (this.lucht(k)) this.doe(k, this.kies(k, x, y)); else this.hop(k); },
+  /** De onderste vier pads van de FLX2 (en Shift met 1 tot 4). Geeft true als de pad gebruikt is. */
+  pad(k, p) { if (p < 4 || k.loop || !FLX && IN[k.mens].bron !== 'toets') return false; if (this.lucht(k)) { const i = p & 3, r = IN[k.mens].hoek < 0; this.doe(k, ['salto', 'back', r ? 'rolL' : 'rolR', 'tol'][i]); return true; } if (!k.w[p & 3]) return this.hop(k) || true; return false; },
+  stap(k, dt) {
+    if (k.hopW > 0) k.hopW -= dt; const lucht = this.lucht(k), S = k.stu; if (S) { S.t += dt; if (S.t >= S.d || !lucht && S.t > S.d * .72) this.klaar(k); else if (!lucht) this.mis(k); } const C = k.combo; if (C) { C.t += dt; if (!k.stu && (!lucht || (k.so === LUCHT || k.pl) && C.t > 1.7)) this.bank(k); }
+    /* de anderen doen ook wel eens iets leuks */ if (k.mens < 0 && !k.ver && !k.verkeer && lucht && !k.stu && k.y > k.gr + 1.5 && k.vy > 1 && Math.random() < dt * (k.so === LUCHT ? .06 : .9)) this.doe(k, this.RIJ[Math.random() * 7 | 0]);
+  },
+  klaar(k) { const s = k.stu.s, D = this.S[s], C = k.combo = k.combo || { L: [], p: 0, t: 0 }; k.stu = null; const oud = C.L.filter(e => e === s).length; C.L.push(s); C.p += Math.round(D[1] / (1 + oud)); C.t = 0; k.stoot(k.so === LUCHT ? .7 : .35); if (k.mens >= 0) { G.fx('ring', .5, race.pan(k), 1 + C.L.length * .09); this.toon(k); } if (k.stuN) { const n = k.stuN; k.stuN = null; this.doe(k, n); } },
+  mis(k) { k.stu = k.combo = k.stuN = null; if (k.ver) return; k.vx *= .7; k.vz *= .7; k.sq = .4; race.fx('bots', k, .5); if (k.mens >= 0) { this.toon(k, 'Bijna!'); race.schok = .2; } },
+  /** Geland: punten tellen, een zet mee en platen. */
+  bank(k) { const C = k.combo; k.combo = null; if (!C.L.length) return; const f = new Set(C.L).size, p = C.p * f; if (!k.ver) k.stoot(Math.min(1.9, .5 + p / 700)); if (k.mens < 0) return; const n = Math.min(20, Math.floor(p / 120)); if (n) k.pak(n); this.toon(k, `${p} punten!`, true); if (p > (OPT.stunt || 0)) { const oud = OPT.stunt; OPT.stunt = p; bewaar(); if (oud) { roep(k.mens, 'Stuntrecord!'); G.fx('winst', .6); } if (p > 600 && typeof LEVEN !== 'undefined') LEVEN.meld('stunt', `${heet(k)} haalt ${p} punten met een stunt`, k); } OPT.stunts = (OPT.stunts || 0) + C.L.length; },
+  toon(k, t, eind) { const h = $(`.half[data-d="${k.mens}"]`); if (!h) return; let e = h.querySelector('.stuntt'); if (!e) { e = el('div', 'stuntt'); e.append(el('b'), el('span')); h.append(e); } const C = k.combo; e.children[0].textContent = t || this.S[C.L.at(-1)][0]; const f = C && new Set(C.L).size; e.children[1].textContent = t ? '' : `${C.p}${f > 1 ? ` × ${f}` : ''}`; e.className = 'stuntt'; void e.offsetWidth; e.className = 'stuntt aan' + (eind ? ' eind' : ''); },
+  /** Draait de auto om zijn eigen midden. */
+  teken(k) { const S = k.stu; if (!S || k.loop) return; const D = this.S[S.s], f = klem(S.t / S.d, 0, 1), e = f * f * (3 - 2 * f) * 6.28318, g = k.a.g; sq_.setFromEuler(se_.set(D[2][0] * e, D[2][1] * e, D[2][2] * e, 'YXZ')); sv_.set(0, 1.1, 0); sw_.copy(sv_).applyQuaternion(sq_); sv_.sub(sw_).applyQuaternion(g.quaternion); g.position.add(sv_); g.quaternion.multiply(sq_); },
+  knop(h, k) { let e = h.querySelector('.stuntk'); if (!e) { const d = +h.dataset.d; e = el('button', 'stuntk'); e.setAttribute('aria-label', 'Springen of stunt'); e.append(el('span', '', 'Spring')); h.append(e); let x0 = 0, y0 = 0, af = 0; e.onpointerdown = v => { e.setPointerCapture(v.pointerId); x0 = v.clientX; y0 = v.clientY; af = 0; const k2 = race && race.M[d]; if (k2 && !this.lucht(k2)) { this.druk(d); af = 1; } }; e.onpointermove = v => { if (af || !v.buttons) return; const x = v.clientX - x0, y = y0 - v.clientY; if (Math.hypot(x, y) > 26) { af = 1; this.druk(d, x / Math.hypot(x, y), y / Math.hypot(x, y)); } }; e.onpointerup = () => { if (!af) this.druk(d); }; } if (race.t > 4 && !race.tipS && !k.loop && k.mens === 0) { race.tipS = 1; if ((OPT.tipS || 0) < 3) { OPT.tipS = (OPT.tipS || 0) + 1; bewaar(); for (const m of race.M) roep(m.mens, FLX ? 'Onderste pads: springen en stunten' : IN[0].bron === 'toets' ? 'F: springen, en nog eens voor een stunt' : 'Tik op Spring, en in de lucht op Stunt'); } } const v = !!(race && race.t > -1 && !k.loop && !k.kerker && !k.klaar), l = this.lucht(k); if (e.hidden === v) e.hidden = !v; if (h.c.stk !== l) { h.c.stk = l; e.classList.toggle('lucht', l); e.firstChild.textContent = l ? 'Stunt' : 'Spring'; } }
+};
+const sq_ = new T.Quaternion(), se_ = new T.Euler(), sv_ = V3(), sw_ = V3();
+{
+  const s0 = Kart.prototype.stap, t0 = Kart.prototype.teken, p0 = Kart.prototype.schiet, n0 = Race.prototype.netBericht, v0 = Kart.prototype.volgNet, h0 = Kart.prototype.geraakt;
+  Kart.prototype.stap = function (dt, g, s) { s0.call(this, dt, g, s); if (!this.loop) STUNT.stap(this, dt); else this.stu = this.combo = null; };
+  Kart.prototype.teken = function (dt, t) { t0.call(this, dt, t); if (this.ver && this.stu && (this.stu.t += dt) > this.stu.d) this.stu = null; STUNT.teken(this); };
+  Kart.prototype.schiet = function (p) { if (this.mens >= 0 && STUNT.pad(this, p)) return; return p0.call(this, p); };
+  Kart.prototype.geraakt = function (...a) { const r = h0.apply(this, a); if (r) this.stu = this.combo = null; return r; }; void v0;
+  Race.prototype.netBericht = function (o, m) { if (o.t === 'stunt') { const k = this.opNid(o.k), D = STUNT.S[o.s]; if (k && k.ver && D && Object.hasOwn(STUNT.S, o.s)) { k.stu = { s: o.s, t: 0, d: D[3] }; if (TV && TVR.stunt) TVR.stunt(k, o.s); } return; } return n0.call(this, o, m); };
+  addEventListener('keydown', e => { if (e.repeat || e.target.tagName === 'INPUT') return; if (e.code === 'KeyF') STUNT.druk(0); if (e.code === 'Slash') STUNT.druk(alleen ? 0 : 1); });
+}
