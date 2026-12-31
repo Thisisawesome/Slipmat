@@ -26,7 +26,7 @@ const TRAP = [.7, .82, 1, 1.3], KLEIN = Math.min(screen.width, screen.height) < 
 const CAM = [0, 1].map(() => ({ c: new T.PerspectiveCamera(60, 1, .3, 3600), h: null, y: 0, s: 0, on: 0 }));
 function venster(d, n) { const w = 1 / n; if (niveau) { const A = PB.A; A.viewport.set(Math.round(A.width * w * d), 0, Math.round(A.width * w), A.height); A.scissor.copy(A.viewport); A.scissorTest = true; R3.setRenderTarget(A); } else { R3.setRenderTarget(null); R3.setViewport(B * w * d, 0, B * w, Hg); R3.setScissor(B * w * d, 0, B * w, Hg); R3.setScissorTest(true); } R3.clear(); }
 /* ---------- toestand ---------- */
-let scherm = 'laad', race = null, avon = null, garage = null, podium = null, pauze = false, spelers = 2, keus = [0, 1], klaarS = [false, false], eindT = 0, cc = OPT.cc ?? 1, soortRace = 'cup', toer = null, laatste = null, locI = 0, missie = null, terugNaar = null, kaartO = false;
+let scherm = 'laad', race = null, avon = null, garage = null, podium = null, pauze = false, spelers = 1, keus = [0, 1], klaarS = [false, false], eindT = 0, cc = OPT.cc ?? 1, soortRace = 'cup', toer = null, laatste = null, locI = 0, missie = null, terugNaar = null, kaartO = false;
 for (const k of ['band', 'ontdekt', 'kado']) OPT[k] = OPT[k] || {};
 const winStand = () => { const b = Object.values(OPT.beker); return { platen: OPT.platen, beker: b.length, goud: b.filter(p => p === 1).length, samen: OPT.samen, winst: OPT.winst }; }, heeft = id => !!OPT.kado[id] || KLEED.heeft(id, winStand()), cc200 = () => Object.entries(OPT.beker).filter(([k]) => k.endsWith('_2')).length >= 2;
 document.body.classList.toggle('knuppel', OPT.knuppel); const heet = k => k.nm || k.r.naam; const ga = n => { scherm = n; document.body.dataset.s = n; focus = 0; verlicht(); };
