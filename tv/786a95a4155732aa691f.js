@@ -1,0 +1,48 @@
+// Hulpdiensten die altijd rondrijden: politie, ambulances en brandweerwagens op alle wegen, soms met sirene, en wagens die klaarstaan bij hun post.
+// Waar een wagen is volgt uit de gelijke klok, dus op elk toestel en op tv rijdt hij op dezelfde plek, zonder berichten over het net.
+'use strict';
+const PATROL = {
+  N: 420, L: [], P: null, i: 0, C: 100, S: 50, vs: 23, vr: 13.5, /* 50 tellen met sirene, dan 50 rustig */
+  /** Per beeldje één route zoeken, dan merk je er niets van. */
+  maak() {
+    const N = AUTO.net(), d = LIB.d; if (!this.G) this.G = N.X.map((q, i) => i).filter(i => this.goed(N.X[i])); const q = this.i++, r = toeval(q * 7919 + 41); for (let t = 0; t < 5; t++) { const a = this.G[r() * this.G.length | 0], b = this.G[r() * this.G.length | 0], l = Math.hypot(d.sx[N.X[a]] - d.sx[N.X[b]], d.sz[N.X[a]] - d.sz[N.X[b]]); if (l < 450 || l > 1500) continue; const R = AUTO.route(a, b); if (!R || R.length < 16 || R.some(i => !this.goed(N.X[i]))) continue; const M = AUTO.maakRit(R.map(i => { const s = N.X[i]; return [d.sx[s], d.so[s] === WATER ? Math.max(d.sy[s], zeeN(0)) : d.sy[s], d.sz[s], 0, 1]; })); if (!M || M.L > 3600) continue; const n = q % 5 < 2 ? 'politie' : q % 5 < 4 ? 'ambu' : 'brandw'; this.L.push({ n, R: M, f: r() * 1e4, q, x: 1e9, y: 0, z: 1e9 }); return; }
+  },
+  goed(q) { const d = LIB.d; return !d.slg[q] && !(d.svl[q] & BUIS); },
+  /** Afgelegde meters op tijd t: een vast ritme van haast en rust. */
+  weg(t) { const A = this.S * this.vs, D = A + (this.C - this.S) * this.vr, n = Math.floor(t / this.C), u = t - n * this.C; return n * D + (u < this.S ? u * this.vs : A + (u - this.S) * this.vr); },
+  plek(o, t) { const R = o.R, H = R.L + 18, w = this.weg(t + o.f), p = w % (2 * H), f = a => Math.sqrt(a * a + 81) - 9; let s, v; if (p < H) { v = 1; s = p < H / 2 ? f(p) : R.L - f(H - p); } else { const a = p - H; v = -1; s = a < H / 2 ? R.L - f(a) : f(H - a); } o.s = klem(s, 0, R.L); o.kant = v; o.sir = (t + o.f) % this.C < this.S; },
+  /** Bij elke post staan er twee klaar. */
+  posten() { this.P = []; for (const h of HUIZEN.L) { const n = { zieken: 'ambu', brandw: 'brandw', politie: 'politie' }[h.s]; if (!n || h.lg || h.y > 250) continue; let c = 0; for (const [u, v] of [[-.75, 7], [.75, 7], [-1.25, 4], [1.25, 4], [-.9, 13], [.9, 13]]) { if (c > 1) break; const U = u * Math.max(5, h.hx), V = h.hz + v, x = h.x + Math.cos(h.h) * U + Math.sin(h.h) * V, z = h.z - Math.sin(h.h) * U + Math.cos(h.h) * V, g = grond(x, z, h.y + 3, PG_, 0), y = g.y; if (Math.abs(y - h.y) > 2.5 || y < zeeN(0) || TERREIN.weg(x, z, 0) < 2 || !AUTO.vrij(x, z, y, 0, 2.3)) continue; c++; this.P.push({ n, vast: 1, x, y, z, h: h.h, q: this.P.length, sir: false }); } } },
+  /** Een melding: de dichtstbijzijnde wagen van deze soort die vrij is, met zijn weg erheen. */
+  roep(n, x, y, z, t, max = 1300) {
+    const N = AUTO.net(), d = LIB.d, C = []; for (const o of this.L) { if (o.n !== n || o.uit) continue; this.plek(o, t); const p = AUTO.punt(o.R, o.s), l = Math.hypot(p[0] - x, p[2] - z); if (l < max * .75) C.push([l, o, p]); } C.sort((a, b) => a[0] - b[0]); const b = AUTO.dichtst(x, y, z, 0, 12)[0]; if (b < 0) return null;
+    for (const [, o, p] of C.slice(0, 5)) { const P = this.pad(p, b, N, d); if (!P) continue; const M = AUTO.maakRit(P); if (!M || M.L > max || M.L < 45) continue; if (o.w) { P.h = o.h; P.zij = o.zij; } o.uit = 1; this.weg_(o); return { o, P, L: M.L }; } return null;
+  },
+  pad(p, b, N = AUTO.net(), d = LIB.d) { const a = AUTO.dichtst(p[0], p[1], p[2], 0, 6)[0]; if (a < 0) return null; const R = a === b ? [a] : AUTO.route(a, b); if (!R || R.some(i => d.slg[N.X[i]])) return null; const P = R.map(i => { const s = N.X[i]; return [d.sx[s], d.so[s] === WATER ? Math.max(d.sy[s], zeeN(0)) : d.sy[s], d.sz[s], 0, 1]; }); /* niet eerst terug naar een punt achter je */ if (P.length > 1 && (P[1][0] - p[0]) * (P[0][0] - p[0]) + (P[1][2] - p[2]) * (P[0][2] - p[2]) < 0) P.shift(); return [[p[0], p[1], p[2], 0, 1], ...P]; },
+  /** Terug naar zijn ronde: rijd naar het punt waar hij straks hoort te zijn. */
+  terug(o, w) { let t = 25, P = null; for (let i = 0; i < 4; i++) { this.plek(o, LEEF.nu() + t); const p = AUTO.punt(o.R, o.s), b = AUTO.dichtst(p[0], p[1], p[2], 0, 6)[0]; if (b < 0) break; const Q = this.pad([w.x, w.y, w.z], b); if (!Q) break; Q.push([p[0], p[1], p[2], 0, 1]); P = Q; t = AUTO.maakRit(Q).L / 16 + 3; } return P; },
+  zet(o) { o.w = HULP.wagen(o.n, o.x, o.y, o.z, o.h || 0, 1.42, o.n === 'ambu' ? 'blauw' : 'rood'); o.w.L.forEach(c => c.scale.set(1.35, 1.5, 1.5)); o.w.nieuw = 1; },
+  weg_(o) { if (o.w) { HULP.wagenWeg(o.w); o.w = null; } },
+  stap(dt) {
+    if (this.R !== race) { for (const o of [...this.L, ...this.P || []]) { o.w = null; o.uit = 0; } this.R = race; this.vt = 0; } if (!race.roam || !LEEF.klaar) return; if (this.L.length < this.N && this.i < 1500) { const p0 = performance.now(); while (this.L.length < this.N && this.i < 1500 && performance.now() - p0 < 3) this.maak(); } if (!this.P) this.posten();
+    const t = LEEF.nu(), oog = race.M.length && !TV ? race.M.filter(k => !k.kerker && !k.pl).map(k => k.loop || k) : [CAM[0].c.position]; this.oog = oog; const ver = o => { let b = 1e9; for (const p of oog) b = Math.min(b, Math.hypot(p.x - o.x, p.z - o.z, (p.y - o.y) * .7)); return b; };
+    const alles = (this.vt -= dt) < 0; if (alles) { this.vt = .3; for (const o of this.P) { const d = ver(o); if (d < 230 && !o.w) this.zet(o); else if (d > 270) this.weg_(o); } }
+    let dicht = null, dd = 200; for (const o of this.L) { if (o.uit) { if (o.w) this.weg_(o); continue; } if (!alles && !o.w) continue; this.plek(o, t); if (!o.w) { const p = AUTO.punt(o.R, o.s); o.x = p[0]; o.y = p[1]; o.z = p[2]; if (ver(o) > 250) continue; this.zet(o); } this.rijd(o, dt); const d = o.d = ver(o); if (d > 290) { this.weg_(o); continue; } if (o.sir && d < dd) { dd = d; dicht = o; } }
+    if (dicht && (this.st = (this.st || 0) - dt) < 0) { this.st = 1.95; LEEF.geluid('sirene', dicht.x, dicht.y, dicht.z, .42, { politie: 1.12, ambu: 1, brandw: .86 }[dicht.n], 200); }
+    if (!TV) for (const o of [...this.L, ...this.P]) if (o.w && this.bij(o)) this.bots(o, dt);
+  },
+  bij(o) { return this.oog.some(p => Math.hypot(p.x - o.x, p.z - o.z) < 9); },
+  rijd(o, dt) {
+    const w = o.w, R = o.R, p = AUTO.punt(R, o.s), q = AUTO.punt(R, klem(o.s + o.kant * 6, 0, R.L)), b = AUTO.punt(R, klem(o.s - o.kant * 6, 0, R.L)); let h = Math.atan2(q[0] - b[0], q[2] - b[2]); const nu = w.nieuw; if (nu) o.h = h; o.h += Math.atan2(Math.sin(h - o.h), Math.cos(h - o.h)) * Math.min(1, dt * 4.5);
+    /* staat er iemand in de weg, dan gaat hij er netjes omheen */ let wil = 2.7; const sx = Math.sin(o.h), sz = Math.cos(o.h); for (const k of race.K) { if (k.kerker || k.pl || k.laag) continue; for (const a of k.loop ? [k.loop, k.auto] : [k]) { if (!a || a.x === undefined) continue; const dx = a.x - p[0], dz = a.z - p[2], v = dx * sx + dz * sz, u = -dx * sz + dz * sx; if (v > -5 && v < 34 && Math.abs(a.y - p[1]) < 5 && Math.abs(u - 2.7) < 3.3) wil = u > 1.6 ? -2.4 : 5.4; } }
+    o.zij = nu ? wil : (o.zij ?? wil) + klem(wil - (o.zij ?? wil), -dt * 5, dt * 5); /* rechts van de rijrichting */ const x = p[0] - sz * o.zij, z = p[2] + sx * o.zij, g = grond(x, z, p[1] + 2.4, PG_, 0), y = VORM.y(p[1], g, 0, 1); o.vx = nu ? 0 : (x - o.x) / Math.max(dt, .001); o.vz = nu ? 0 : (z - o.z) / Math.max(dt, .001); o.x = x; o.z = z; const y0 = o.y; o.y = nu || Math.abs(o.y - y) > 6 ? y : o.y + (y - o.y) * Math.min(1, dt * (w.vo && w.vo.so !== WEG ? 6 : 14)); const v = Math.hypot(o.vx, o.vz); w.kip = 0; void v; void y0; w.nieuw = 0;
+  },
+  /** Aanrijden kan, maar hij rijdt gewoon door. */
+  bots(o, dt) { const w = o.w || o, s = Math.sin(o.h), c = Math.cos(o.h); for (const k of race.M) { if (k.kerker || k.pl || k.laag) continue; const a = k.loop || k; if (Math.abs(a.y - o.y) > 2.6) continue; const r = k.loop ? .45 : 1.35, dx = a.x - o.x, dz = a.z - o.z, u = c * dx - s * dz, v = s * dx + c * dz, U = w.hx + r - Math.abs(u), V = w.hz + r - Math.abs(v); if (U <= 0 || V <= 0) continue; let nx, nz, m; if (U < V) { const t = u < 0 ? -1 : 1; nx = c * t; nz = -s * t; m = U; } else { const t = v < 0 ? -1 : 1; nx = s * t; nz = c * t; m = V; } m = Math.min(m, .8); a.x += nx * m; a.z += nz * m; const rv = ((a.vx || 0) - (o.vx || 0)) * nx + ((a.vz || 0) - (o.vz || 0)) * nz; if (rv < 0) { a.vx -= nx * rv * 1.25; a.vz -= nz * rv * 1.25; if (rv < -5 && !(o.bt > race.nu)) { o.bt = race.nu + 1; race.fx('klap', k, .6); if (!o.vast) LEEF.geluid('toeter', o.x, o.y, o.z, .6, 1.1, 80); } } } void dt; },
+  teken(dt) { if (!race.roam) return; for (const o of [...this.L, ...this.P || []]) if (o.w) { const w = o.w; w.x = o.x; w.y = o.y; w.z = o.z; w.h = o.h; HULP.wagenTeken(w, dt, o.sir ? 1 : 0); } }
+};
+const PG_ = {};
+{
+  const s0 = SPEEL.stap, k0 = kompas; SPEEL.stap = function (dt, C) { s0.call(this, dt, C); PATROL.stap(dt); PATROL.teken(dt); };
+  /* op de minimap: een zwaailicht dat blauw en rood knippert */ kompas = function (cv, k, d) { k0(cv, k, d); if (k.laag || !race.roam || k.pl || klL(k)) return; const x = cv.getContext('2d'), r = cv.width / 2, h = CAM[d].h ?? k.h, a = k.loop || k; for (const o of PATROL.L) { if (!o.w) continue; const D = Math.hypot(o.x - a.x, o.z - a.z) * .5; if (D > r - 12) continue; const w = Math.atan2(o.x - a.x, o.z - a.z) - h, f = Math.sin(race.nu * 11 + o.q) > 0; x.beginPath(); x.arc(r - Math.sin(w) * D, r - Math.cos(w) * D, 8, 0, 7); x.fillStyle = !o.sir ? { politie: '#2a5cff', ambu: '#0f9a5c', brandw: '#d1241c' }[o.n] : f ? '#2a7cff' : '#ff2a1a'; x.fill(); x.lineWidth = 3; x.strokeStyle = '#fff'; x.stroke(); } };
+}
