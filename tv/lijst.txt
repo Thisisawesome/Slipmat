@@ -1,4 +1,4 @@
-#versie 30.1
+#versie 30.2
 auto.js	81a1f6ea845853dcc119.js
 baai.js	806a1c74a5cd6c7bfcad.js
 beving.js	46d6e582e66cdeee6415.js
@@ -13,6 +13,10 @@ duel.js	862071d30223b5caaf19.js
 effect.js	138fb66a3dedeb7e00ac.js
 feest.js	35fbf71aa9e478d2aed6.js
 fiets.js	f0c23e95c1165f13a997.js
+film/trailer.json	4ba3321a92da4505bacd.json
+film/trailer0.bin	f169f0759955c2041e28.bin
+film/trailer1.bin	f26cb0aad78df54e4eb1.bin
+film/trailer2.bin	12a246401cf7aec77048.bin
 fonts.css	a3846260087ccd891510.css
 geluid.js	ecb832c0a80279024ced.js
 golf.js	4bc1ab648a2dea21941b.js
