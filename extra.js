@@ -839,7 +839,7 @@ OPT.dev = /^[0-9a-f]{12}$/.test(OPT.dev || '') ? OPT.dev : [...crypto.getRandomV
 /** De familiewereld: elk toestel woont hier, zonder dat iemand een code hoeft in te tikken. */
 const THUISW = 'SLPMTWRLD2';
 /** Versie van het spel, om te zien of iedereen dezelfde heeft. */
-const SPELV = 320;
+const SPELV = 330;
 const UURW = 5400e3; /* om de anderhalf uur komt er een bewoner bij, ook als niemand speelt */
 const b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); }, van64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 const pers = async (u, soort, K) => new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new K(soort))).arrayBuffer());
@@ -887,7 +887,7 @@ const WER = {
     else if (o.s === 'deel' && typeof o.b === 'string' && o.b.length <= 6000) { const n = klem(getal(o.n) | 0, 1, 90), k = o.d + o.tt; m.inR = m.inR || new Map(); let q = m.inR.get(k); if (!q) { if (m.inR.size > 12) m.inR.clear(); m.inR.set(k, q = []); } q[klem(getal(o.i) | 0, 0, n - 1)] = o.b; if (q.filter(Boolean).length === n) { m.inR.delete(k); let u; try { u = van64(q.join('')); } catch (e) { return; } this.lees(String(o.d), getal(o.tt), u).then(ok => ok && this.wissel()); } }
   },
   /* ---------- wie loopt er nu rond ---------- */
-  wieNu(o) { if (!o || o.d === OPT.dev || !/^[0-9a-f]{12}$/.test(o.d)) return; if (o.uit) { this.hier.delete(o.d); return; } if (o.vr) { this.puls(1); return; } const oud = this.hier.get(o.d), nm = schoonNaam(o.nm) || 'Iemand'; this.hier.set(o.d, { t: performance.now(), nm, k: /^[A-Z0-9]{5}$/.test(o.k) ? o.k : '', h: o.h ? 1 : 0, n: getal(o.n, 1), v: getal(o.v), s: getal(o.s), a: getal(o.a), rk: /^[A-Z0-9]{5}$/.test(o.rk) ? o.rk : '', rf: o.rf ? 1 : 0, r: o.r ? 1 : 0 }); if (getal(o.a) < SPELV && !TV) this.oudeVersie(nm, 1); else if (getal(o.a) > SPELV) this.oudeVersie(nm, 0); if (!oud && race && race.roam && !TV) { for (const k of race.M) roep(k.mens, o.r ? `${nm} gaat racen. Kies Samen racen om mee te doen` : `${nm} is nu ook in de wereld`); G.fx('vrij', .4); } },
+  wieNu(o) { if (!o || o.d === OPT.dev || !/^[0-9a-f]{12}$/.test(o.d)) return; if (o.uit) { this.hier.delete(o.d); return; } if (o.vr) { this.puls(1); return; } /* twee gastheren in dezelfde groep: de een stapt terug */ if (o.h && o.k && o.k === NET.code && NET.aan && NET.host && !this.slaapt && o.d < OPT.dev && NET.kanHer()) { NET.herstel(0); NET.her.h = ''; } const oud = this.hier.get(o.d), nm = schoonNaam(o.nm) || 'Iemand'; this.hier.set(o.d, { t: performance.now(), nm, k: /^[A-Z0-9]{5}$/.test(o.k) ? o.k : '', h: o.h ? 1 : 0, n: getal(o.n, 1), v: getal(o.v), s: getal(o.s), a: getal(o.a), rk: /^[A-Z0-9]{5}$/.test(o.rk) ? o.rk : '', rf: o.rf ? 1 : 0, r: o.r ? 1 : 0 }); if (getal(o.a) < SPELV && !TV) this.oudeVersie(nm, 1); else if (getal(o.a) > SPELV) this.oudeVersie(nm, 0); if (!oud && race && race.roam && !TV) { for (const k of race.M) roep(k.mens, o.r ? `${nm} gaat racen. Kies Samen racen om mee te doen` : `${nm} is nu ook in de wereld`); G.fx('vrij', .4); } },
   /** Speelt er iemand met een andere versie, dan zeggen we dat een keer. Anders snapt niemand waarom het hapert. */
   oudeVersie(nm, oud) { this.ov = this.ov || new Set(); const s = nm + oud; if (this.ov.has(s)) return; this.ov.add(s); const t = oud ? `${nm} speelt nog met een oude versie. Laat ${nm} het spel opnieuw openen` : 'Er is een nieuwe versie. Open het spel straks opnieuw'; for (const k of race && race.roam ? race.M : []) roep(k.mens, t); this.ovT = t; },
   /** In de wereld of in de wachtkamer voor een race: dat mogen de anderen weten. */
@@ -926,7 +926,7 @@ const WER = {
   /** De tv zoekt zelf de wereld op waar gespeeld wordt. */
 /* de tv: eerst de drukste groep. Wordt het ergens anders drukker, dan gaat hij daarheen */ tvKies() { const nu = performance.now(), L = this.gastheren().map(q => ({ c: q.k, n: q.n, w: 1 })); for (const q of this.hier.values()) if (q.h && q.rk && q.v === VERSIE && nu - q.t < 16000) L.push({ c: q.rk, n: q.n, w: 0 }); for (const [c, q] of NET.kamers) if (nu - q.t < 6000 && (q.r || q.w === this.vak) && !L.some(e => e.c === c)) L.push({ c, n: 1, w: q.r ? 0 : 1 }); return L.filter(e => !((this.tvNee || {})[e.c] > nu)).sort((a, b) => b.n - a.n || b.w - a.w)[0]; },
   tvNaar(b) { NET.poging_ = performance.now() + 12000; this.tvC = b.c; (this.tvNee = this.tvNee || {})[b.c] = 0; NET.wereld = b.w; NET.open(b.c, false).then(() => { if (scherm !== 'net') ga('net'); NET.toon(); }); },
-  tvMee() { if (!TV || typeof VOORB !== 'undefined' && VOORB.aan) return; const nu = performance.now(); if (NET.aan && !NET.binnen && nu > NET.poging_) { (this.tvNee = this.tvNee || {})[NET.code] = nu + 20000; NET.dicht(); NET.toon(); } if (NET.aan && NET.binnen) { const n = NET.lijst.reduce((a, q) => a + q.sp.length, 0), b = this.tvKies(); if (b && b.c !== NET.code && b.n > n && NET.fase !== 'race') { if (++this.tvw > 9) { this.tvw = 0; NET.dicht(); weg(); ga('net'); this.tvNaar(b); } } else this.tvw = 0; return; } if (NET.aan || NET.poging_ > nu && this.tvC === (this.tvKies() || {}).c || scherm !== 'titel' && scherm !== 'net') return; const b = this.tvKies(); if (b) this.tvNaar(b); else if (nu > (this.tvr || 0)) { this.tvr = nu + 8000; this.roepNu({ vr: 1 }); } },
+  tvMee() { if (!TV || typeof VOORB !== 'undefined' && VOORB.aan) return; const nu = performance.now(); if (NET.her) return; if (NET.aan && !NET.binnen && nu > NET.poging_) { (this.tvNee = this.tvNee || {})[NET.code] = nu + 20000; NET.dicht(); NET.toon(); } if (NET.aan && NET.binnen) { const n = NET.lijst.reduce((a, q) => a + q.sp.length, 0), b = this.tvKies(); if (b && b.c !== NET.code && b.n > n && NET.fase !== 'race') { if (++this.tvw > 9) { this.tvw = 0; NET.dicht(); weg(); ga('net'); this.tvNaar(b); } } else this.tvw = 0; return; } if (NET.aan || NET.poging_ > nu && this.tvC === (this.tvKies() || {}).c || scherm !== 'titel' && scherm !== 'net') return; const b = this.tvKies(); if (b) this.tvNaar(b); else if (nu > (this.tvr || 0)) { this.tvr = nu + 8000; this.roepNu({ vr: 1 }); } },
   /** De gastheer is weg. De wereld draait door: een van ons zet de deur weer open. */
   async verder() { const k = race && race.M[0], st = k ? { x: k.x, y: k.y, z: k.z, h: k.h, lg: k.laag } : OPT.laatst, nr = NET.nr, kn = [...keus]; NET.dicht(); if (pauze) zetPauze(false); this.hier.clear(); ga('zet'); $('#zetbaan').textContent = 'Even opnieuw verbinden'; await wacht(300 + Math.max(0, nr - 1) * 2600); if (scherm !== 'zet') return; keus.splice(0, keus.length, ...kn); return startAvontuur('vrij', st); },
   /** Op het beginscherm: wie is er nu? */
@@ -948,7 +948,7 @@ const WER = {
   gezien(s) { if (s.d === OPT.dev) return 'jij'; if (s.nu) return 'nu hier'; const n = Math.floor((Date.now() - s.t) / 864e5); return n < 1 ? 'vandaag' : n === 1 ? 'gisteren' : `${n} dagen geleden`; },
   bewonersNu() { return this.W ? 3 + Math.floor((Date.now() - this.W.t0) / UURW) : 3; },
   /** "Terwijl je weg was": een kaartje met wat er veranderd is. */
-  welkom() { const s = OPT.gezienT || 0, L = s ? this.nieuws(s).slice(0, 5) : [], nb = Math.max(0, Math.min(DORP.V.length, Math.max(LEVEN.top || 0, OPT.leven.n) | 0) - (OPT.gezienN || 0)), po = typeof POST !== 'undefined' ? POST.nieuw(0) : 0; const R = L.map(e => e.x); if (s && nb > 0 && OPT.gezienN) R.push(nb === 1 ? 'Er is een nieuwe bewoner' : `Er zijn ${nb} nieuwe bewoners`); if (po) R.push(po === 1 ? 'Er ligt een brief voor je in de bus' : `Er liggen ${po} brieven voor je in de bus`); OPT.gezienN = Math.max(LEVEN.top || 0, OPT.leven.n) | 0; OPT.gezienT = Date.now(); bewaar(); if (!R.length || TV) return; let e = $('#welkom'); if (!e) { e = el('div'); e.id = 'welkom'; $('#race').append(e); e.onclick = () => e.classList.remove('aan'); } e.replaceChildren(el('h3', '', 'Terwijl je weg was'), ...R.slice(0, 6).map(t => el('p', '', t))); e.classList.add('aan'); clearTimeout(this.wk); this.wk = setTimeout(() => e.classList.remove('aan'), 13000); },
+  welkom() { const s = OPT.gezienT || 0, L = s ? this.nieuws(s).slice(0, 5) : [], nb = Math.max(0, Math.min(DORP.V.length, Math.max(LEVEN.top || 0, OPT.leven.n) | 0) - (OPT.gezienN || 0)), po = typeof POST !== 'undefined' ? POST.nieuw(0) : 0; const R = L.map(e => e.x); if (s && nb > 0 && OPT.gezienN) R.push(nb === 1 ? 'Er is een nieuwe bewoner' : `Er zijn ${nb} nieuwe bewoners`); if (po) R.push(po === 1 ? 'Er ligt een brief voor je in de bus' : `Er liggen ${po} brieven voor je in de bus`); OPT.gezienN = Math.max(LEVEN.top || 0, OPT.leven.n) | 0; OPT.gezienT = Date.now(); bewaar(); if (!R.length || TV) return; let e = $('#welkom'); if (!e) { e = el('div'); e.id = 'welkom'; $('#race').append(e); e.onclick = () => e.classList.remove('aan'); } e.replaceChildren(el('h3', '', 'Terwijl je weg was'), ...R.slice(0, 6).map(t => el('p', '', t))); e.classList.add('aan'); clearTimeout(this.wk); this.wk = setTimeout(() => e.classList.remove('aan'), 7000); },
   /* ---------- elke tel ---------- */
   stap(dt) {
     if (!this.aan || !this.W) return; if (this.R !== race) { this.R = race; for (const d of this.B.keys()) this.wijst(d); this.wt = 3.2; } if (this.vuil && this.vuil.size && race && race.K && !KERK.bezig) { const d = this.vuil.values().next().value; this.vuil.delete(d); try { this.toon(d); } catch (e) { console.warn(e); (window.FOUT = window.FOUT || []).push('samen ' + String(e.stack).slice(0, 300)); } }
@@ -973,7 +973,7 @@ const WER = {
   /* de gastheer sluit af of legt zijn telefoon weg: meteen doorgeven, dan gaat de rest verder zonder te wachten */
   const weg_ = () => { for (const m of NET.maten.values()) try { if (NET.direct(m)) m.zeker.send('{"t":"weg"}'); } catch (e) { } WER.roepNu({ uit: 1 }); }; let wegT = 0;
   addEventListener('pagehide', () => { if (NET.aan) weg_(); });
-  if (!TV) document.addEventListener('visibilitychange', () => { clearTimeout(wegT); if (document.hidden) { if (NET.aan && NET.host && NET.wereld && NET.maten.size) wegT = setTimeout(() => { if (!document.hidden || !NET.aan || !NET.host) return; WER.slaapt = 1; weg_(); }, 4000); } else if (WER.slaapt) { WER.slaapt = 0; if (NET.wereld && race && race.net) WER.verder(); } });
+  if (!TV) document.addEventListener('visibilitychange', () => { clearTimeout(wegT); if (document.hidden) { if (NET.aan && NET.host && NET.wereld && NET.maten.size && !NET.her) wegT = setTimeout(() => { if (!document.hidden || !NET.aan || !NET.host) return; WER.slaapt = 1; weg_(); if (NET.kanHer()) NET.herstel(1); }, 4000); } else if (WER.slaapt) { WER.slaapt = 0; if (NET.her) { NET.her.t = performance.now(); NET.her.weg = false; } else if (NET.wereld && race && race.net) WER.verder(); } });
   setTimeout(() => { if (WER.aan) { WER.laad(); WER.verbind(); setInterval(() => WER.tik(), 1000); if (scherm === 'titel') opties(); } }, 50);
 }
 /* wat er de laatste tijd in de wereld gebeurde, weten de bewoners ook na een nieuwe start nog */
@@ -1057,7 +1057,7 @@ const STEM_ = {
   afstand(nr) { if (!race) return 1e9; let b = 1e9; for (const k of race.K) if (k.nid < 32 && k.nid >> 1 === nr) for (const m of race.M) { if ((k.kerker || 0) !== (m.kerker || 0)) continue; b = Math.min(b, m.kerker && m.loop && k.loop ? Math.hypot(k.loop.x - m.loop.x, k.loop.z - m.loop.z) : Math.hypot(k.x - m.x, k.y - m.y, k.z - m.z)); } return b; },
   kracht(d) { return d < 9 ? 1 : d > this.ver ? 0 : ((this.ver - d) / (this.ver - 9)) ** 1.7; },
   async peil(id, q) { try { for (const r of (await q.pc.getStats()).values()) if (r.type === 'inbound-rtp' && r.kind === 'audio') q.hard = r.audioLevel || 0; } catch (e) { } },
-  tik() { if (!OPT.stem) return; if (!NET.aan || !NET.binnen) { if (this.L.size) this.weg(); return; } const nu = performance.now(); if (nu > (this.gt || 0)) { this.gt = nu + 4000; this.groet(); for (const id of [...this.L.keys()]) if (!this.maten().some(q => q.id === id)) this.weg(id); } for (const q of this.maten()) { const e = this.L.get(q.id); if (!e) continue; const v = this.kracht(this.afstand(q.nr)); e.vol += (v - e.vol) * .35; if (e.a) e.a.volume = klem(e.vol, 0, 1); if (e.vol > .04) this.peil(q.id, e); else e.hard = 0; e.nr = q.nr; e.nm = q.sp[0] && q.sp[0].nm; } this.beeld(); },
+  tik() { if (!OPT.stem || NET.her) return; if (!NET.aan || !NET.binnen) { if (this.L.size) this.weg(); return; } const nu = performance.now(); if (nu > (this.gt || 0)) { this.gt = nu + 4000; this.groet(); for (const id of [...this.L.keys()]) if (!this.maten().some(q => q.id === id)) this.weg(id); } for (const q of this.maten()) { const e = this.L.get(q.id); if (!e) continue; const v = this.kracht(this.afstand(q.nr)); e.vol += (v - e.vol) * .35; if (e.a) e.a.volume = klem(e.vol, 0, 1); if (e.vol > .04) this.peil(q.id, e); else e.hard = 0; e.nr = q.nr; e.nm = q.sp[0] && q.sp[0].nm; } this.beeld(); },
   beeld() { let e = $('#praters'); if (!e) { e = el('div'); e.id = 'praters'; $('#race').append(e); } const L = [...this.L.values()].filter(q => q.vol > .04); if (this.mic) L.unshift({ nm: 'Jij', eig: 1, hard: 0 }); const s = L.map(q => q.nm + (q.hard > .02 ? 1 : 0)).join(); if (e.s === s) return; e.s = s; e.replaceChildren(...L.map(q => el('span', q.hard > .02 ? 'aan' : '', q.nm || 'Iemand'))); },
   knop() { let b = $('#stemk'); if (!b) { b = el('button'); b.id = 'stemk'; b.onclick = () => this.zet(OPT.stem ? 0 : 2); $('#race').append(b); } b.className = 's' + OPT.stem; b.setAttribute('aria-label', OPT.stem ? 'Praten uitzetten' : 'Praten aanzetten'); b.innerHTML = `<svg viewBox="0 0 64 64"><rect x="23" y="7" width="18" height="31" rx="9" fill="currentColor"/><path d="M14 30C14 52 50 52 50 30M32 47V57M22 57H42" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>${OPT.stem ? '' : '<path d="M10 8L54 56" stroke="#ff2e1c" stroke-width="7" stroke-linecap="round"/>'}</svg>`; b.hidden = !(NET.aan && race && race.net && this.maten().length); }
 };
@@ -4362,6 +4362,46 @@ const VOL = {
   BAAI.hotels = function () { h0.call(this); for (const n in VOL.NW) try { STAD.vormen[n] = SPUL.g(VOL.NW[n]).clone(); } catch (e) { try { STAD.vormen[n] = GROEI.g(VOL.NW[n]).clone(); } catch (e2) { STAD.vormen[n] = SPUL.g('bloembak').clone(); } } };
   DORP.na = function () { n0.call(this); try { VOL.na(); } catch (e) { fout_(e); } };
   SPEEL.stap = function (dt, C) { s0.call(this, dt, C); VOL.stap(dt, C); };
+}
+
+;
+/* rustig */
+// Rustig scherm: tijdens het vrij rijden zie je vooral de wereld. Wat niets nieuws te melden heeft verdwijnt vanzelf, en de knoppen zijn doorzichtig tot je ze aanraakt.
+'use strict';
+OPT.rustig = OPT.rustig ?? 1;
+const RUST_ = {
+  W: new WeakMap(), t0: 0, R: null,
+  /** Hoe lang iets in beeld blijft nadat het veranderde. */
+  L: [['.goud', 4], ['.ronde', 4], ['.ramph', 7], ['#radiob', 6], ['.telb0', 0]],
+  aan: () => !!(OPT.rustig && !TV && scherm === 'race' && race && race.roam && avon && avon.soort === 'vrij' && !pauze),
+  stap() {
+    const aan = this.aan(), nu = performance.now(); document.body.classList.toggle('rustig', aan); if (!aan) { for (const e of $$('.rv')) e.classList.remove('rv'); this.R = null; return; } if (this.R !== race) { this.R = race; this.t0 = nu; this.W = new WeakMap(); } document.body.classList.toggle('nieuwling', nu - this.t0 < 9000);
+    for (const [s, d] of this.L) if (d) for (const e of s[0] === '#' ? [$(s)] : $$('#race ' + s)) { if (!e) continue; const t = s === '#radiob' ? e.textContent : e.textContent.replace(/\d+([.,]\d+)?\s*(m|km)\b/g, ''), q = this.W.get(e); if (!q || q.s !== t) this.W.set(e, { s: t, t: nu }); const weg = nu - this.W.get(e).t > d * 1000; if (e.classList.contains('rv') !== weg) e.classList.toggle('rv', weg); }
+  }
+};
+if (!TV) {
+  setInterval(() => { try { RUST_.stap(); } catch (e) { fout_(e); } }, 250);
+  /* aanraken: dan is een knop weer helder */ addEventListener('pointerdown', e => { const b = e.target.closest && e.target.closest('.stok,.fader,.wiel,.hoogte'); if (b) { b.classList.add('vastb'); const id = e.pointerId, los = q => { if (q.pointerId !== id) return; b.classList.remove('vastb'); removeEventListener('pointerup', los, true); removeEventListener('pointercancel', los, true); }; addEventListener('pointerup', los, true); addEventListener('pointercancel', los, true); } }, true);
+  const o0 = opties; opties = function () { o0(); const d = el('div', 'optie'), g = el('div', 'keuzes'); d.append(el('span', '', 'Knoppen in beeld')); for (const [n, v] of [['Rustig', 1], ['Alles', 0]]) { const b = el('button', OPT.rustig === v ? 'aan' : '', n); b.dataset.k = 1; b.onclick = () => { OPT.rustig = v; bewaar(); opties(); G.fx('tik', .4); }; g.append(b); } d.append(g); $('#opt').append(d); };
+  const s = el('style'); s.textContent = `
+.rv{opacity:0!important;pointer-events:none!important;transition:opacity .6s}
+body.rustig :is(.goud,.ronde,.ramph,#radiob){transition:opacity .5s}
+body.rustig .vakken button[data-w=""]{display:none!important}
+body.rustig :is(.stok,.fader,.wiel,.hoogte){opacity:.34;transition:opacity .25s;border-color:rgba(255,255,255,.85)!important;border-width:2px!important}
+body.rustig :is(.stok,.fader,.wiel,.hoogte).vastb{opacity:.62}
+body.rustig.nieuwling :is(.stok,.fader,.wiel,.hoogte){opacity:.85}
+body.rustig .stuntk{opacity:.6;scale:.82;transform-origin:100% 100%}
+body.rustig .half:not(.pct) .rond{opacity:.9;scale:.84;transform-origin:100% 0}
+body.rustig #pz{opacity:.6;scale:.84;transform-origin:100% 0}
+body.rustig .telb0{opacity:.75}
+body.rustig .acties>button{opacity:.75;transition:opacity .3s}
+body.rustig:not(.nieuwling) .acties>button{font-size:0!important;gap:0!important;padding:4px 7px!important}
+body.rustig:not(.nieuwling) .acties>button span,body.rustig:not(.nieuwling) .acties>button::after{display:none!important;content:none!important}
+body.rustig .half.voet .vakken button{background:rgba(10,12,24,.46)!important;border-color:transparent!important;box-shadow:none!important}
+body.rustig .half.voet .vakken button::after{background:none!important;color:#fff!important;text-shadow:0 1px 3px #000,0 0 2px #000}
+body.rustig .half.voet .vakken button:active{background:rgba(255,255,255,.75)!important}
+@media(max-height:480px){#welkom{width:min(300px,42vw)!important;padding:7px 12px!important;top:44px!important}#welkom h3{font-size:16px!important;margin-bottom:3px!important}#welkom p{font-size:12.5px!important;padding:2px 0!important}}
+`; document.head.append(s);
 }
 
 ;
